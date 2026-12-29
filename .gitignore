@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Uploads & backups
+backend/uploads/*
+!backend/uploads/.gitkeep
+infrastructure/backups/*
+!infrastructure/backups/.gitkeep
+
+# Coverage & tests
+coverage/
+
+# OS & editor
+.DS_Store
+.vscode/
+.idea/
+*.swp

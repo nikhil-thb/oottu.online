@@ -1,0 +1,17 @@
+services:
+  database:
+    ports:
+      - "127.0.0.1:${DEV_POSTGRES_PORT:-5432}:5432"
+
+  backend:
+    environment:
+      NODE_ENV: development
+      COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:${DEV_BACKEND_PORT:-4000}:4000"
+
+  frontend:
+    environment:
+      NODE_ENV: development
+    ports:
+      - "127.0.0.1:${DEV_FRONTEND_PORT:-3000}:3000"

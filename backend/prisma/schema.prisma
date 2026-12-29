@@ -1,0 +1,432 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  CONTRIBUTOR
+  ADMIN
+}
+
+enum ListingStatus {
+  PENDING
+  PUBLISHED_UNVERIFIED
+  VERIFIED
+  EXPIRED
+  REJECTED
+  SUSPENDED
+}
+
+enum ListingType {
+  ONE_TIME
+  RECURRING
+}
+
+enum ScheduleFrequency {
+  ONE_TIME
+  DAILY
+  WEEKDAYS
+  WEEKLY
+  CUSTOM
+}
+
+enum ExceptionType {
+  CANCELLED
+  COMPLETED
+  EXTRA
+}
+
+enum ReportReason {
+  WRONG_LOCATION
+  WRONG_TIME
+  NO_LONGER_OPERATING
+  NOT_FREE
+  DUPLICATE
+  SPAM
+  INAPPROPRIATE
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+enum OrgMemberRole {
+  OWNER
+  MEMBER
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        RoleName @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id             String               @id @default(uuid()) @db.Uuid
+  email          String               @unique
+  name           String
+  passwordHash   String?              @map("password_hash")
+  googleId       String?              @unique @map("google_id")
+  preferredLang  String               @default("en") @map("preferred_lang") @db.VarChar(8)
+  roleId         String               @map("role_id") @db.Uuid
+  role           Role                 @relation(fields: [roleId], references: [id])
+  isActive       Boolean              @default(true) @map("is_active")
+  emailVerified  Boolean              @default(false) @map("email_verified")
+  tokenVersion   Int                  @default(0) @map("token_version")
+  lastLoginAt    DateTime?            @map("last_login_at")
+  deletedAt      DateTime?            @map("deleted_at")
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  orgMemberships OrganisationMember[]
+  listings       Listing[]            @relation("ListingCreator")
+  verifiedItems  Listing[]            @relation("ListingVerifier")
+  reports        ListingReport[]
+  confirmations  ListingConfirmation[]
+  auditLogs      AuditLog[]
+
+  @@index([roleId])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Organisation {
+  id          String               @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String               @unique
+  description String?
+  website     String?
+  phone       String?
+  isVerified  Boolean              @default(false) @map("is_verified")
+  deletedAt   DateTime?            @map("deleted_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  members     OrganisationMember[]
+  listings    Listing[]
+  locations   ListingLocation[]
+
+  @@index([name])
+  @@index([deletedAt])
+  @@map("organisations")
+}
+
+model OrganisationMember {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String        @map("organisation_id") @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  memberRole     OrgMemberRole @default(MEMBER) @map("member_role")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  organisation   Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, userId])
+  @@map("organisation_members")
+}
+
+model Category {
+  id           String    @id @default(uuid()) @db.Uuid
+  slug         String    @unique
+  name         String
+  description  String?
+  displayOrder Int       @default(0) @map("display_order")
+  isActive     Boolean   @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  listings     Listing[]
+
+  @@index([isActive, displayOrder])
+  @@map("categories")
+}
+
+model State {
+  id        String            @id @default(uuid()) @db.Uuid
+  code      String            @unique @db.VarChar(8)
+  name      String            @unique
+  slug      String            @unique
+  isUT      Boolean           @default(false) @map("is_ut")
+  createdAt DateTime          @default(now()) @map("created_at")
+
+  districts District[]
+  cities    City[]
+  locations ListingLocation[]
+
+  @@map("states")
+}
+
+model District {
+  id        String            @id @default(uuid()) @db.Uuid
+  stateId   String            @map("state_id") @db.Uuid
+  name      String
+  slug      String            @unique
+  createdAt DateTime          @default(now()) @map("created_at")
+
+  state     State             @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  cities    City[]
+  locations ListingLocation[]
+
+  @@unique([stateId, name])
+  @@index([stateId])
+  @@map("districts")
+}
+
+model City {
+  id               String            @id @default(uuid()) @db.Uuid
+  stateId          String?           @map("state_id") @db.Uuid
+  districtId       String?           @map("district_id") @db.Uuid
+  name             String
+  slug             String            @unique
+  latitude         Float?
+  longitude        Float?
+  isPopular        Boolean           @default(false) @map("is_popular")
+  isCommunityAdded Boolean           @default(false) @map("is_community_added")
+  createdAt        DateTime          @default(now()) @map("created_at")
+
+  state            State?            @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  district         District?         @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  locations        ListingLocation[]
+
+  @@unique([districtId, name])
+  @@index([stateId])
+  @@index([districtId])
+  @@index([isPopular])
+  @@index([name])
+  @@map("cities")
+}
+
+model ListingLocation {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String?       @map("organisation_id") @db.Uuid
+  stateId        String        @map("state_id") @db.Uuid
+  districtId     String        @map("district_id") @db.Uuid
+  cityId         String        @map("city_id") @db.Uuid
+  locality       String
+  address        String
+  pinCode        String?       @map("pin_code") @db.VarChar(12)
+  latitude       Float
+  longitude      Float
+  geoPoint       Unsupported("geography(Point, 4326)")? @map("geo_point")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  organisation   Organisation? @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  state          State         @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  district       District      @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  city           City          @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  listings       Listing[]
+
+  @@index([stateId])
+  @@index([districtId])
+  @@index([cityId])
+  @@index([pinCode])
+  @@index([locality])
+  @@map("listing_locations")
+}
+
+model Listing {
+  id                    String               @id @default(uuid()) @db.Uuid
+  slug                  String               @unique
+  title                 String
+  description           String?
+  instructions          String?
+  languageCode          String               @default("en") @map("language_code") @db.VarChar(8)
+  categoryId            String               @map("category_id") @db.Uuid
+  locationId            String               @map("location_id") @db.Uuid
+  organisationId        String?              @map("organisation_id") @db.Uuid
+  createdById           String               @map("created_by_id") @db.Uuid
+  verifiedById          String?              @map("verified_by_id") @db.Uuid
+  listingType           ListingType          @map("listing_type")
+  status                ListingStatus        @default(PUBLISHED_UNVERIFIED)
+  contactPhone          String?              @map("contact_phone") @db.VarChar(32)
+  showContactPhone      Boolean              @default(false) @map("show_contact_phone")
+  website               String?
+  needsReconfirmation   Boolean              @default(false) @map("needs_reconfirmation")
+  lastConfirmedAt       DateTime?            @map("last_confirmed_at")
+  verifiedAt            DateTime?            @map("verified_at")
+  verificationNotes     String?              @map("verification_notes")
+  moderationReason      String?              @map("moderation_reason")
+  duplicateOfId         String?              @map("duplicate_of_id") @db.Uuid
+  tokenSystemEnabled    Boolean              @default(false) @map("token_system_enabled")
+  totalTokens           Int?                 @map("total_tokens")
+  mapClickCount         Int                  @default(0) @map("map_click_count")
+  viewCount             Int                  @default(0) @map("view_count")
+  deletedAt             DateTime?            @map("deleted_at")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+
+  category              Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  location              ListingLocation      @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  organisation          Organisation?        @relation(fields: [organisationId], references: [id], onDelete: SetNull)
+  createdBy             User                 @relation("ListingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  verifiedBy            User?                @relation("ListingVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  duplicateOf           Listing?             @relation("ListingDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates            Listing[]            @relation("ListingDuplicates")
+
+  schedules             ListingSchedule[]
+  exceptions            ListingException[]
+  reports               ListingReport[]
+  confirmations         ListingConfirmation[]
+  images                ListingImage[]
+  tokens                ListingToken[]
+
+  @@index([status, deletedAt])
+  @@index([categoryId, status])
+  @@index([locationId])
+  @@index([createdById])
+  @@index([listingType, status])
+  @@index([createdAt])
+  @@index([needsReconfirmation])
+  @@map("listings")
+}
+
+model ListingSchedule {
+  id          String            @id @default(uuid()) @db.Uuid
+  listingId   String            @map("listing_id") @db.Uuid
+  frequency   ScheduleFrequency
+  daysOfWeek  Int[]             @default([]) @map("days_of_week") // 0 = Sun ... 6 = Sat
+  startDate   DateTime          @map("start_date") @db.Date
+  endDate     DateTime?         @map("end_date") @db.Date
+  startTime   String            @map("start_time") @db.VarChar(5) // HH:mm in timezone
+  endTime     String            @map("end_time") @db.VarChar(5)   // HH:mm in timezone
+  timezone    String            @default("Asia/Kolkata") @db.VarChar(64)
+  label       String?
+  isActive    Boolean           @default(true) @map("is_active")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  listing     Listing           @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, isActive])
+  @@index([startDate, endDate])
+  @@index([frequency, isActive])
+  @@map("listing_schedules")
+}
+
+model ListingException {
+  id            String        @id @default(uuid()) @db.Uuid
+  listingId     String        @map("listing_id") @db.Uuid
+  exceptionDate DateTime      @map("exception_date") @db.Date
+  type          ExceptionType
+  note          String?
+  startTime     String?       @map("start_time") @db.VarChar(5)
+  endTime       String?       @map("end_time") @db.VarChar(5)
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  listing       Listing       @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, exceptionDate])
+  @@index([exceptionDate])
+  @@map("listing_exceptions")
+}
+
+model ListingReport {
+  id          String       @id @default(uuid()) @db.Uuid
+  listingId   String       @map("listing_id") @db.Uuid
+  reporterId  String?      @map("reporter_id") @db.Uuid
+  reason      ReportReason
+  details     String?
+  status      ReportStatus @default(OPEN)
+  resolvedNote String?     @map("resolved_note")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  listing     Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporter    User?        @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, status])
+  @@index([status, createdAt])
+  @@map("listing_reports")
+}
+
+model ListingConfirmation {
+  id            String   @id @default(uuid()) @db.Uuid
+  listingId     String   @map("listing_id") @db.Uuid
+  confirmedById String?  @map("confirmed_by_id") @db.Uuid
+  source        String   @default("contributor") @db.VarChar(32)
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  listing       Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  confirmedBy   User?    @relation(fields: [confirmedById], references: [id], onDelete: SetNull)
+
+  @@index([listingId, createdAt])
+  @@map("listing_confirmations")
+}
+
+model ListingImage {
+  id         String   @id @default(uuid()) @db.Uuid
+  listingId  String   @map("listing_id") @db.Uuid
+  storageKey String   @map("storage_key")
+  url        String
+  altText    String?  @map("alt_text")
+  mimeType   String   @map("mime_type") @db.VarChar(64)
+  sizeBytes  Int      @map("size_bytes")
+  width      Int?
+  height     Int?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  listing    Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@map("listing_images")
+}
+
+model ListingToken {
+  id          String   @id @default(uuid()) @db.Uuid
+  listingId   String   @map("listing_id") @db.Uuid
+  tokenDate   DateTime @map("token_date") @db.Date
+  tokenNumber Int      @map("token_number")
+  tokenCode   String   @unique @map("token_code") @db.VarChar(24)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([listingId, tokenDate, tokenNumber])
+  @@index([listingId, tokenDate])
+  @@map("listing_tokens")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String   @db.VarChar(64)
+  entityType String   @map("entity_type") @db.VarChar(64)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model AnalyticsSummary {
+  id             String   @id @default(uuid()) @db.Uuid
+  summaryDate    DateTime @unique @map("summary_date") @db.Date
+  activeListings Int      @default(0) @map("active_listings")
+  verifiedCount  Int      @default(0) @map("verified_count")
+  expiredCount   Int      @default(0) @map("expired_count")
+  openReports    Int      @default(0) @map("open_reports")
+  newSubmissions Int      @default(0) @map("new_submissions")
+  totalMapClicks Int      @default(0) @map("total_map_clicks")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@map("analytics_summaries")
+}

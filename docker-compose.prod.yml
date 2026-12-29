@@ -1,0 +1,36 @@
+services:
+  database:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  backend:
+    restart: always
+    environment:
+      NODE_ENV: production
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  frontend:
+    restart: always
+    environment:
+      NODE_ENV: production
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  reverse-proxy:
+    restart: always
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
