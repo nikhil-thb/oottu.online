@@ -7,9 +7,13 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "build:cf": "opennextjs-cloudflare build",
+    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy:cf": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "next": "15.5.31",
     "react": "19.0.0",
     "react-dom": "19.0.0"
@@ -21,6 +25,7 @@
     "autoprefixer": "10.4.20",
     "postcss": "8.5.3",
     "tailwindcss": "3.4.17",
-    "typescript": "5.7.3"
+    "typescript": "5.7.3",
+    "wrangler": "^4.177.0"
   }
 }

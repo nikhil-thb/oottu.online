@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "oottu-frontend",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "oottu-frontend"
+    }
+  ],
+  "vars": {
+    "API_INTERNAL_URL": "https://oottu-online.onrender.com",
+    "COOKIE_NAME": "oottu_session",
+    "NEXT_PUBLIC_SITE_NAME": "Oottu",
+    "NEXT_PUBLIC_SITE_DOMAIN": "oottu.online",
+    "NEXT_PUBLIC_SITE_TAGLINE": "Find a meal. Share a location. Help someone.",
+    "NEXT_PUBLIC_SITE_URL": "https://oottu.online",
+    "NEXT_PUBLIC_CONTACT_EMAIL": "contact@oottu.online",
+    "NEXT_PUBLIC_DEFAULT_LOCALE": "en",
+    "NEXT_PUBLIC_API_URL": "/api/v1"
+  }
+}

@@ -5,6 +5,8 @@ node_modules/
 
 # Builds
 .next/
+.open-next/
+.wrangler/
 out/
 dist/
 build/
@@ -14,6 +16,7 @@ build/
 .env
 .env.local
 .env.*.local
+.dev.vars
 !.env.example
 
 # Logs
