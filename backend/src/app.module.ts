@@ -21,6 +21,7 @@ import { ScheduledJobsService } from './jobs/scheduled-jobs.service';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env.local', '.env', '../.env.local', '../.env'],
       load: [appConfig],
     }),
     ThrottlerModule.forRootAsync({
